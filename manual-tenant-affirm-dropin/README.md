@@ -56,6 +56,11 @@ patches/INTEGRATION.md
 
 Then follow **`patches/INTEGRATION.md`** (required wire-ups: routes, `submitVin` response, Stripe checkout, webhook, provider/config).
 
+**Docs**
+
+- [User guide](docs/USER_GUIDE.md) — customer + ops  
+- [Technical design](docs/TECHNICAL.md) — architecture, APIs, data model  
+
 ```bash
 php artisan config:clear
 php artisan db:seed --class=FddDirectTenantSeeder
