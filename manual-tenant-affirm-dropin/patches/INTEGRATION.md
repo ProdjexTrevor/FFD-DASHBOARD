@@ -189,20 +189,41 @@ Optional: handle `payment_intent.canceled` → status `canceled` (already partia
 
 ---
 
-## 6. Admin Capture UI
+## 6. Admin: assign partner (reassign + capture + complete)
 
-Include on an admin page (orders / finance):
+### Routes (admin group)
+
+```php
+use App\Http\Controllers\Admin\PartnerAssignmentController;
+use App\Http\Controllers\Admin\AffirmCaptureController;
+
+Route::get('api/affirm-authorized-orders', [AffirmCaptureController::class, 'index']);
+Route::post('api/orders/{order}/capture-affirm', [AffirmCaptureController::class, 'capture']); // retry capture only
+Route::post('api/orders/{order}/void-affirm', [AffirmCaptureController::class, 'void']);
+
+Route::get('api/partner-dealerships', [PartnerAssignmentController::class, 'dealerships']);
+Route::post('api/orders/{order}/assign-partner', [PartnerAssignmentController::class, 'assign']);
+```
+
+### UI
 
 ```blade
 @include('admin.partials.affirm_authorized_orders')
 ```
 
-Staff workflow:
+### Staff workflow (primary)
 
-1. Customer completes Affirm → order `authorized`
-2. Assign partner dealership (ops process / notes)
-3. Click **Capture** → Stripe settles → webhook marks `paid` and fulfills vehicle
-4. Or **Void** if not proceeding
+1. Customer completes Affirm on FDD Direct → order status `authorized` (money held, not drawn).
+2. Ops picks partner dealership in admin → **Assign & complete**.
+3. That single action:
+   - Moves Customer, Vehicle, Deal, Order to the partner `tenant_id`
+   - Captures Affirm (draws funds)
+   - Marks order / warranty purchase `paid` and vehicle `sold` (or `inspection` if flagged)
+4. Or **Void auth** if not proceeding.
+
+Audit trail is stored on `order.calculation.partner_assignment` and `deal.response`.
+
+If reassignment succeeds but Stripe capture fails, the order stays `authorized` on the **partner** tenant — use **Capture** to retry funds only.
 
 ---
 

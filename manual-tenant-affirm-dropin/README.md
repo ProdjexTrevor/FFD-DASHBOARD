@@ -8,7 +8,7 @@ When a customer enters a VIN that is **not in the database**, show a choice:
 1. **Enter info and buy now** — manual vehicle/customer entry, full warranty checkout, Affirm **authorize only**
 2. **Contact us** — existing lead form
 
-Money is authorized at checkout and **not captured** until staff assigns a partner dealership and clicks **Capture** in admin.
+Money is authorized at checkout and **not drawn** until admin **Assign & complete**s a partner dealership (that action captures Affirm and finishes the purchase).
 
 ---
 
@@ -44,6 +44,8 @@ app/Services/ManualOnboardService.php
 app/Services/AffirmHoldStripeService.php   (methods to merge OR call from StripePaymentService)
 app/Http/Controllers/ManualOnboardController.php
 app/Http/Controllers/Admin/AffirmCaptureController.php
+app/Http/Controllers/Admin/PartnerAssignmentController.php
+app/Services/PartnerAssignmentService.php
 app/Http/Controllers/Concerns/HandlesAffirmManualCapture.php
 resources/views/warranty/partials/vin_not_found_choice.blade.php
 resources/views/warranty/pages/manual_entry.blade.php
@@ -61,13 +63,15 @@ php artisan db:seed --class=FddDirectTenantSeeder
 
 ---
 
-## Affirm behavior
+## Affirm + partner assignment
 
 | Step | What happens |
 |------|----------------|
-| Customer completes Affirm | Stripe PaymentIntent → `requires_capture`; order status → `authorized` |
-| Staff clicks Capture | PI captured; order → `paid`; existing fulfillment runs |
+| Customer completes Affirm | PaymentIntent `requires_capture`; order → `authorized` (held, not drawn) |
+| Admin **Assign & complete** | Reassign Customer/Vehicle/Deal/Order to partner tenant → capture Affirm → `paid` + vehicle sold |
 | Auth unused ~30 days | Stripe cancels; order → `canceled` |
+
+**Assign partner is the trigger** that runs capture and completes the purchase. Standalone Capture remains available if assign moved the records but Stripe capture failed.
 
 Only tenants with `features.affirm_manual_capture = true` (seeded Direct tenant) use hold capture. Other dealerships keep today's auto-capture.
 
@@ -78,4 +82,4 @@ Only tenants with `features.affirm_manual_capture = true` (seeded Direct tenant)
 1. Unknown VIN → choice screen (not straight to lead only).  
 2. Manual path creates Customer + Vehicle + Deal and enters wizard.  
 3. Affirm checkout leaves order `authorized` (vehicle not sold yet).  
-4. Admin Capture settles payment and fulfills.
+4. Admin picks partner → **Assign & complete** moves tenant, captures Affirm, marks paid/sold.
